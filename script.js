@@ -1,6 +1,33 @@
 'use strict';
 const el=id=>document.getElementById(id);
 const input=el('code'),status=el('status'),result=el('result'),canvas=el('matrix');
+const HISTORY_KEY='gs1-dm-history-v1',HISTORY_LIMIT=30;
+let history=[];
+try{const saved=JSON.parse(localStorage.getItem(HISTORY_KEY)||'[]');if(Array.isArray(saved))history=saved.filter(item=>item&&typeof item.raw==='string'&&typeof item.gtin==='string').slice(0,HISTORY_LIMIT);}catch(e){console.warn('History unavailable:',e);}
+function renderHistory(){
+  const list=el('history-list'),clear=el('history-clear');
+  el('history-count').textContent=String(history.length);
+  clear.hidden=!history.length;
+  if(!history.length){list.replaceChildren(Object.assign(document.createElement('div'),{className:'history-empty',textContent:'Распознанные КМ появятся здесь.'}));return;}
+  list.replaceChildren(...history.map((item,index)=>{
+    const button=document.createElement('button');button.type='button';button.className='history-item';
+    const main=document.createElement('span');main.className='history-item-main';
+    const gtin=document.createElement('span');gtin.className='history-item-gtin';gtin.textContent='(01) '+item.gtin;
+    const serial=document.createElement('span');serial.className='history-item-serial';serial.textContent='(21) '+item.serial;
+    const time=document.createElement('span');time.className='history-item-time';time.textContent=new Date(item.time).toLocaleString();
+    main.append(gtin,serial);button.append(main,time);
+    button.addEventListener('click',()=>{input.value=item.raw;generate('history');if(!result.hidden){el('history').open=false;result.scrollIntoView({behavior:'smooth',block:'nearest'});}});
+    return button;
+  }));
+}
+function remember(raw,p){
+  history=history.filter(item=>item.raw!==raw);
+  history.unshift({raw,gtin:p.gtin,serial:p.serial,time:Date.now()});history=history.slice(0,HISTORY_LIMIT);
+  try{localStorage.setItem(HISTORY_KEY,JSON.stringify(history));}catch(e){console.warn('Could not save history:',e);}
+  renderHistory();
+}
+renderHistory();
+el('history-clear').addEventListener('click',()=>{history=[];try{localStorage.removeItem(HISTORY_KEY);}catch(e){}renderHistory();});
 function say(message,type=''){status.textContent=message;status.className='status '+type;status.hidden=!message;}
 const GS='';
 function parse(raw){
@@ -61,7 +88,7 @@ function renderCanvas(targetCanvas,p){
 }
 
 let last=null;
-function generate(){const label=el('scan-engine');label.textContent='';label.hidden=true;try{const p=parse(input.value);renderCanvas(canvas,p);last=p;result.hidden=false;
+function generate(source='manual'){const label=el('scan-engine');label.textContent='';label.hidden=true;try{const raw=input.value;const p=parse(raw);renderCanvas(canvas,p);last=p;result.hidden=false;if(source==='history'){label.textContent='История';label.hidden=false;}else remember(raw,p);
   el('parts').replaceChildren(...[['01 · GTIN',p.gtin],['21 · Серийный номер',p.serial],['91 · Ключ проверки',p.key],['92 · Код проверки',p.crypto]].map(([k,v])=>{let div=document.createElement('div');div.className='part';let b=document.createElement('b');b.textContent=k;div.append(b,document.createTextNode(v));return div;}));
   say('','ok');
  }catch(e){last=null;result.hidden=true;say(e.message||String(e),'error');}}
