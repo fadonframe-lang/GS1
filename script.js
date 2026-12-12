@@ -36,11 +36,21 @@ function parse(raw){
   // The encoder itself writes the mandatory initial GS1 FNC1.
   s=s.replace(/^+/, '');
   // Supports both scanner output with GS, AIs in parentheses, and pasted space-delimited codes.
+  // Short format: (01)(21)(93) — no 91/92.
+  let short=s.match(/^\(01\)(\d{14})\(21\)([\s\S]{1,20}?)\(93\)([\s\S]{1,90})$/);
+  if(short){
+    const [,gtin,serial,code93]=short;
+    if(!serial||!code93)throw Error('Одна из групп 21, 93 пустая.');
+    for(const [name,val] of [['21',serial],['93',code93]]){
+      if(/[\x00-\x1f\x7f-\uffff]/.test(val))throw Error('В группе '+name+' есть недопустимые символы.');
+    }
+    return {gtin,serial,code93,encoded:'01'+gtin+'21'+serial+GS+'93'+code93};
+  }
   let match=s.match(/^\(01\)(\d{14})\(21\)([\s\S]{1,20}?)\(91\)([\s\S]{1,90}?)\(92\)([\s\S]+)$/);
   if(!match){
     match=s.match(/^01(\d{14})21([\s\S]{1,20}?)(?:|\s+)91([\s\S]{1,90}?)(?:|\s+)92([\s\S]+)$/);
   }
-  if(!match)throw Error('Не удалось распознать структуру. Ожидаются группы 01 (14 цифр), 21, 91 и 92. Между 21/91 и 91/92 должны быть пробелы, GS или скобки вокруг AI.');
+  if(!match)throw Error('Не удалось распознать структуру. Ожидаются группы 01 (14 цифр), 21 и 91/92 или 93. Между группами должны быть пробелы, GS или скобки вокруг AI.');
   const [all,gtin,serial,key,crypto]=match;
   if(!serial||!key||!crypto)throw Error('Одна из групп 21, 91, 92 пустая.');
   for(const [name,val] of [['21',serial],['91',key],['92',crypto]]){
@@ -89,7 +99,7 @@ function renderCanvas(targetCanvas,p){
 
 let last=null;
 function generate(source='manual'){const label=el('scan-engine');label.textContent='';label.hidden=true;try{const raw=input.value;const p=parse(raw);renderCanvas(canvas,p);last=p;result.hidden=false;if(source==='history'){label.textContent='История';label.hidden=false;}else remember(raw,p);
-  el('parts').replaceChildren(...[['01 · GTIN',p.gtin],['21 · Серийный номер',p.serial],['91 · Ключ проверки',p.key],['92 · Код проверки',p.crypto]].map(([k,v])=>{let div=document.createElement('div');div.className='part';let b=document.createElement('b');b.textContent=k;div.append(b,document.createTextNode(v));return div;}));
+  el('parts').replaceChildren(...[['01 · GTIN',p.gtin],['21 · Серийный номер',p.serial],...(p.code93?[['93 · Код',p.code93]]:[['91 · Ключ проверки',p.key],['92 · Код проверки',p.crypto]])].map(([k,v])=>{let div=document.createElement('div');div.className='part';let b=document.createElement('b');b.textContent=k;div.append(b,document.createTextNode(v));return div;}));
   say('','ok');
  }catch(e){last=null;result.hidden=true;say(e.message||String(e),'error');}}
 el('generate').addEventListener('click',generate);

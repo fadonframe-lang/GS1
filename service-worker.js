@@ -1,6 +1,6 @@
 /* GS1 PWA v6.10: network-first HTML, cache-first immutable offline assets. */
 'use strict';
-const CACHE_VERSION = 'gs1-dm-v6-11';
+const CACHE_VERSION = 'gs1-dm-v6-12';
 const APP_FILES = [
   './', './index.html', './style.css', './script.js', './scanner.js',
   './vendor/datamatrix.js', './vendor/zxing/reader.js',
