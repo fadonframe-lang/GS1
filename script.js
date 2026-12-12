@@ -79,7 +79,7 @@ function parse(raw){
   if(serial.length>20)throw Error('Группа 21 длиннее 20 символов.');
   if(!code93&&(!key||!crypto))throw Error('Нужны группы 91 и 92 либо группа 93.');
   for(const [name,val] of [['21',serial],['91',key],['92',crypto],['93',code93]]){
-    if(/[\x00-\x1f\x7f-\uffff]/.test(val))throw Error('В группе '+name+' есть недопустимые символы.');
+    if(/[\x00-\x08\x0b-\x1f\x7f-\uffff]/.test(val))throw Error('В группе '+name+' есть недопустимые символы.');
   }
   let encoded='01'+gtin+'21'+serial;
   if(key&&crypto)encoded+=GS+'91'+key+GS+'92'+crypto;
