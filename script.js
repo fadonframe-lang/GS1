@@ -9,7 +9,7 @@ function renderHistory(){
   el('history-count').textContent=String(history.length);
   clear.hidden=!history.length;
   if(!history.length){list.replaceChildren(Object.assign(document.createElement('div'),{className:'history-empty',textContent:'Распознанные КМ появятся здесь.'}));return;}
-  list.replaceChildren(...history.map((item,index)=>{
+  list.replaceChildren(...history.map(item=>{
     const button=document.createElement('button');button.type='button';button.className='history-item';
     const main=document.createElement('span');main.className='history-item-main';
     const gtin=document.createElement('span');gtin.className='history-item-gtin';gtin.textContent='(01) '+item.gtin;
@@ -29,34 +29,62 @@ function remember(raw,p){
 renderHistory();
 el('history-clear').addEventListener('click',()=>{history=[];try{localStorage.removeItem(HISTORY_KEY);}catch(e){}renderHistory();});
 function say(message,type=''){status.textContent=message;status.className='status '+type;status.hidden=!message;}
-const GS='';
+const GS='\u001d';
+const AI_LABELS={'01':'GTIN','21':'Серийный номер','91':'Ключ проверки','92':'Код проверки','93':'Код'};
+const KNOWN_AI=['01','21','91','92','93'];
+// Accepts both scanner styles: "(01)...(21)...(93)..." from ZXing and the raw
+// "0104602441005093215QOW...<GS>93XXxO" form returned by BarcodeDetector,
+// as well as space separated pasted codes.
 function parse(raw){
-  let s=raw.trim().replace(/<GS>|\x1[dD]|\u001[dD]|\[GS\]/gi,GS);
-  // Scanner output may begin with a literal ASCII 29 (GS).
-  // The encoder itself writes the mandatory initial GS1 FNC1.
-  s=s.replace(/^+/, '');
-  // Supports both scanner output with GS, AIs in parentheses, and pasted space-delimited codes.
-  // Short format: (01)(21)(93) — no 91/92.
-  let short=s.match(/^\(01\)(\d{14})\(21\)([\s\S]{1,20}?)\(93\)([\s\S]{1,90})$/);
-  if(short){
-    const [,gtin,serial,code93]=short;
-    if(!serial||!code93)throw Error('Одна из групп 21, 93 пустая.');
-    for(const [name,val] of [['21',serial],['93',code93]]){
-      if(/[\x00-\x1f\x7f-\uffff]/.test(val))throw Error('В группе '+name+' есть недопустимые символы.');
+  let s=String(raw==null?'':raw).trim();
+  if(!s)throw Error('Введите код маркировки.');
+  s=s.replace(/^\]d2/i,'').replace(/<GS>|\\x1[dD]|\[GS\]/gi,GS);
+  s=s.replace(/^[\u001d\s]+/,'').replace(/[\s]+$/,'');
+  const fields={};
+  if(s.charAt(0)==='('){
+    const re=/\((\d{2,4})\)([^()]*)/g;
+    let m;
+    while((m=re.exec(s))!==null){
+      const ai=m[1],value=(m[2]||'').replace(/[\u001d\s]+$/,'').trim();
+      if(ai.length!==2)throw Error('Поддерживаются двухзначные AI, встретился ('+ai+').');
+      fields[ai]=value;
     }
-    return {gtin,serial,code93,encoded:'01'+gtin+'21'+serial+GS+'93'+code93};
+  }else{
+    const chunks=s.split(/[\u001d\s]+/).filter(Boolean);
+    const head=chunks.shift()||'';
+    const headMatch=head.match(/^01(\d{14})([\s\S]*)$/);
+    if(!headMatch){
+      throw Error('Код должен начинаться с группы 01 (14 цифр). Получено: «'+head.slice(0,24)+'».');
+    }
+    fields['01']=headMatch[1];
+    const rest=headMatch[2];
+    if(rest){
+      const serialMatch=rest.match(/^21([\s\S]*)$/);
+      if(!serialMatch)throw Error('После группы 01 ожидается группа 21.');
+      fields['21']=serialMatch[1];
+    }
+    for(const chunk of chunks){
+      const part=chunk.match(/^(\d{2})([\s\S]*)$/);
+      if(!part)throw Error('Не удалось разобрать фрагмент «'+chunk.slice(0,24)+'».');
+      fields[part[1]]=part[2];
+    }
   }
-  let match=s.match(/^\(01\)(\d{14})\(21\)([\s\S]{1,20}?)\(91\)([\s\S]{1,90}?)\(92\)([\s\S]+)$/);
-  if(!match){
-    match=s.match(/^01(\d{14})21([\s\S]{1,20}?)(?:|\s+)91([\s\S]{1,90}?)(?:|\s+)92([\s\S]+)$/);
+  const unknown=Object.keys(fields).filter(ai=>!KNOWN_AI.includes(ai));
+  if(unknown.length){
+    throw Error('Неподдерживаемые группы: '+unknown.map(ai=>'('+ai+')').join(', ')+'. Поддерживаются 01, 21, 91, 92, 93.');
   }
-  if(!match)throw Error('Не удалось распознать структуру. Ожидаются группы 01 (14 цифр), 21 и 91/92 или 93. Между группами должны быть пробелы, GS или скобки вокруг AI.');
-  const [all,gtin,serial,key,crypto]=match;
-  if(!serial||!key||!crypto)throw Error('Одна из групп 21, 91, 92 пустая.');
-  for(const [name,val] of [['21',serial],['91',key],['92',crypto]]){
+  const gtin=fields['01']||'',serial=fields['21']||'',key=fields['91']||'',crypto=fields['92']||'',code93=fields['93']||'';
+  if(!/^\d{14}$/.test(gtin))throw Error('Группа 01 должна содержать 14 цифр.');
+  if(!serial)throw Error('Группа 21 пустая.');
+  if(serial.length>20)throw Error('Группа 21 длиннее 20 символов.');
+  if(!code93&&(!key||!crypto))throw Error('Нужны группы 91 и 92 либо группа 93.');
+  for(const [name,val] of [['21',serial],['91',key],['92',crypto],['93',code93]]){
     if(/[\x00-\x1f\x7f-\uffff]/.test(val))throw Error('В группе '+name+' есть недопустимые символы.');
   }
-  return {gtin,serial,key,crypto,encoded:'01'+gtin+'21'+serial+GS+'91'+key+GS+'92'+crypto};
+  let encoded='01'+gtin+'21'+serial;
+  if(key&&crypto)encoded+=GS+'91'+key+GS+'92'+crypto;
+  if(code93)encoded+=GS+'93'+code93;
+  return {gtin,serial,key,crypto,code93,encoded};
 }
 
 function getHumanLines(p){
@@ -97,9 +125,17 @@ function renderCanvas(targetCanvas,p){
   });
 }
 
+function partRows(p){
+  const rows=[['01',p.gtin],['21',p.serial]];
+  if(p.key)rows.push(['91',p.key]);
+  if(p.crypto)rows.push(['92',p.crypto]);
+  if(p.code93)rows.push(['93',p.code93]);
+  return rows;
+}
+
 let last=null;
 function generate(source='manual'){const label=el('scan-engine');label.textContent='';label.hidden=true;try{const raw=input.value;const p=parse(raw);renderCanvas(canvas,p);last=p;result.hidden=false;if(source==='history'){label.textContent='История';label.hidden=false;}else remember(raw,p);
-  el('parts').replaceChildren(...[['01 · GTIN',p.gtin],['21 · Серийный номер',p.serial],...(p.code93?[['93 · Код',p.code93]]:[['91 · Ключ проверки',p.key],['92 · Код проверки',p.crypto]])].map(([k,v])=>{let div=document.createElement('div');div.className='part';let b=document.createElement('b');b.textContent=k;div.append(b,document.createTextNode(v));return div;}));
+  el('parts').replaceChildren(...partRows(p).map(([ai,v])=>{const div=document.createElement('div');div.className='part';const b=document.createElement('b');b.textContent=ai+' · '+(AI_LABELS[ai]||'AI '+ai);div.append(b,document.createTextNode(v));return div;}));
   say('','ok');
  }catch(e){last=null;result.hidden=true;say(e.message||String(e),'error');}}
 el('generate').addEventListener('click',generate);
