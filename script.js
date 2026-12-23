@@ -6,12 +6,15 @@ let history=[];
 try{const saved=JSON.parse(localStorage.getItem(HISTORY_KEY)||'[]');if(Array.isArray(saved))history=saved.filter(item=>item&&typeof item.raw==='string'&&typeof item.gtin==='string').slice(0,HISTORY_LIMIT);}catch(e){console.warn('History unavailable:',e);}
 function renderHistory(){
   const list=el('history-list'),clear=el('history-clear');
+  const labelInput=el('history-label-input');
   el('history-count').textContent=String(history.length);
   clear.hidden=!history.length;
+  labelInput.value='';
   if(!history.length){list.replaceChildren(Object.assign(document.createElement('div'),{className:'history-empty',textContent:'Распознанные КМ появятся здесь.'}));return;}
   list.replaceChildren(...history.map(item=>{
     const button=document.createElement('button');button.type='button';button.className='history-item';
     const main=document.createElement('span');main.className='history-item-main';
+    if(item.label){const name=document.createElement('span');name.className='history-item-name';name.textContent=item.label;main.append(name);}
     const gtin=document.createElement('span');gtin.className='history-item-gtin';gtin.textContent='(01) '+item.gtin;
     const serial=document.createElement('span');serial.className='history-item-serial';serial.textContent='(21) '+item.serial;
     const time=document.createElement('span');time.className='history-item-time';time.textContent=new Date(item.time).toLocaleString();
@@ -21,8 +24,10 @@ function renderHistory(){
   }));
 }
 function remember(raw,p){
+  const label=el('history-label-input').value.trim().slice(0,40);
+  const previous=history.find(item=>item.raw===raw);
   history=history.filter(item=>item.raw!==raw);
-  history.unshift({raw,gtin:p.gtin,serial:p.serial,time:Date.now()});history=history.slice(0,HISTORY_LIMIT);
+  history.unshift({raw,gtin:p.gtin,serial:p.serial,label:label||previous?.label||'',time:Date.now()});history=history.slice(0,HISTORY_LIMIT);
   try{localStorage.setItem(HISTORY_KEY,JSON.stringify(history));}catch(e){console.warn('Could not save history:',e);}
   renderHistory();
 }

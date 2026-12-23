@@ -16,7 +16,7 @@
 <body>
 <main class="app">
   <header class="topbar">
-    <div class="brand"><span class="brand-symbol" aria-hidden="true">▦</span><h1>GS1 DataMatrix</h1><span class="app-version">v6.15</span></div>
+    <div class="brand"><span class="brand-symbol" aria-hidden="true">▦</span><h1>GS1 DataMatrix</h1><span class="app-version">v6.16</span></div>
     <span class="offline" title="Все данные обрабатываются на устройстве"><span class="offline-dot"></span>Офлайн</span>
   </header>
 
@@ -51,6 +51,8 @@
 
   <details class="history" id="history">
     <summary>История <span id="history-count">0</span><span aria-hidden="true">⌄</span></summary>
+    <label class="history-label" for="history-label-input">Подпись для нового КМ</label>
+    <input id="history-label-input" class="history-label-input" type="text" maxlength="40" placeholder="Например: Масло 5W-40" autocomplete="off">
     <div class="history-list" id="history-list"></div>
     <button class="history-clear" id="history-clear" type="button" hidden>Очистить историю</button>
   </details>
