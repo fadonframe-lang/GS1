@@ -12,11 +12,13 @@ function renderHistory(){
   list.replaceChildren(...history.map(item=>{
     const button=document.createElement('button');button.type='button';button.className='history-item';
     const main=document.createElement('span');main.className='history-item-main';
-    if(item.label){const name=document.createElement('span');name.className='history-item-name';name.textContent=item.label;main.append(name);}
     const gtin=document.createElement('span');gtin.className='history-item-gtin';gtin.textContent='(01) '+item.gtin;
     const serial=document.createElement('span');serial.className='history-item-serial';serial.textContent='(21) '+item.serial;
     const time=document.createElement('span');time.className='history-item-time';time.textContent=new Date(item.time).toLocaleString();
-    main.append(gtin,serial);button.append(main,time);
+    main.append(gtin,serial);
+    const side=document.createElement('span');side.className='history-item-side';
+    if(item.label){const name=document.createElement('span');name.className='history-item-name';name.textContent=item.label;side.append(name);}
+    side.append(time);button.append(main,side);
     button.addEventListener('click',()=>{input.value=item.raw;generate('history');if(!result.hidden){el('history').open=false;result.scrollIntoView({behavior:'smooth',block:'nearest'});}});
     return button;
   }));
