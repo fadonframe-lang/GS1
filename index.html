@@ -16,7 +16,7 @@
 <body>
 <main class="app">
   <header class="topbar">
-    <div class="brand"><span class="brand-symbol" aria-hidden="true">▦</span><h1>GS1 DataMatrix</h1><span class="app-version">v6.16</span></div>
+    <div class="brand"><span class="brand-symbol" aria-hidden="true">▦</span><h1>GS1 DataMatrix</h1><span class="app-version">v6.17</span></div>
     <span class="offline" title="Все данные обрабатываются на устройстве"><span class="offline-dot"></span>Офлайн</span>
   </header>
 
@@ -51,8 +51,6 @@
 
   <details class="history" id="history">
     <summary>История <span id="history-count">0</span><span aria-hidden="true">⌄</span></summary>
-    <label class="history-label" for="history-label-input">Подпись для нового КМ</label>
-    <input id="history-label-input" class="history-label-input" type="text" maxlength="40" placeholder="Например: Масло 5W-40" autocomplete="off">
     <div class="history-list" id="history-list"></div>
     <button class="history-clear" id="history-clear" type="button" hidden>Очистить историю</button>
   </details>
@@ -76,7 +74,7 @@
       <button id="save" class="save-btn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 17v3h14v-3"/></svg>PNG</button>
       <button id="copyImage" class="copy-btn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Копировать</button>
     </div>
-    <details class="details"><summary>Состав кода <span aria-hidden="true">⌄</span></summary><div class="parts" id="parts"></div></details>
+    <details class="details"><summary>Состав кода <span aria-hidden="true">⌄</span></summary><div class="parts" id="parts"></div><label class="history-label" for="history-label-input">Комментарий к этому КМ</label><input id="history-label-input" class="history-label-input" type="text" maxlength="40" placeholder="Например: Масло 5W-40" autocomplete="off"><button class="history-label-save" id="history-label-save" type="button">Сохранить комментарий</button></details>
   </section>
 </main>
 <script src="vendor/datamatrix.js"></script>

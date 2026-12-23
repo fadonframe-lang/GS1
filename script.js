@@ -1,15 +1,13 @@
 'use strict';
 const el=id=>document.getElementById(id);
 const input=el('code'),status=el('status'),result=el('result'),canvas=el('matrix');
-const HISTORY_KEY='gs1-dm-history-v1',HISTORY_LIMIT=30;
+const HISTORY_KEY='gs1-dm-history-v1',HISTORY_LIMIT=120;
 let history=[];
 try{const saved=JSON.parse(localStorage.getItem(HISTORY_KEY)||'[]');if(Array.isArray(saved))history=saved.filter(item=>item&&typeof item.raw==='string'&&typeof item.gtin==='string').slice(0,HISTORY_LIMIT);}catch(e){console.warn('History unavailable:',e);}
 function renderHistory(){
   const list=el('history-list'),clear=el('history-clear');
-  const labelInput=el('history-label-input');
   el('history-count').textContent=String(history.length);
   clear.hidden=!history.length;
-  labelInput.value='';
   if(!history.length){list.replaceChildren(Object.assign(document.createElement('div'),{className:'history-empty',textContent:'Распознанные КМ появятся здесь.'}));return;}
   list.replaceChildren(...history.map(item=>{
     const button=document.createElement('button');button.type='button';button.className='history-item';
@@ -24,15 +22,25 @@ function renderHistory(){
   }));
 }
 function remember(raw,p){
-  const label=el('history-label-input').value.trim().slice(0,40);
   const previous=history.find(item=>item.raw===raw);
   history=history.filter(item=>item.raw!==raw);
-  history.unshift({raw,gtin:p.gtin,serial:p.serial,label:label||previous?.label||'',time:Date.now()});history=history.slice(0,HISTORY_LIMIT);
+  history.unshift({raw,gtin:p.gtin,serial:p.serial,label:previous?.label||'',time:Date.now()});history=history.slice(0,HISTORY_LIMIT);
   try{localStorage.setItem(HISTORY_KEY,JSON.stringify(history));}catch(e){console.warn('Could not save history:',e);}
   renderHistory();
 }
 renderHistory();
 el('history-clear').addEventListener('click',()=>{history=[];try{localStorage.removeItem(HISTORY_KEY);}catch(e){}renderHistory();});
+function saveHistoryLabel(){
+  if(!last)return;
+  const item=history.find(entry=>entry.raw===last.raw);
+  if(!item)return;
+  item.label=el('history-label-input').value.trim().slice(0,40);
+  try{localStorage.setItem(HISTORY_KEY,JSON.stringify(history));}catch(e){console.warn('Could not save history label:',e);}
+  renderHistory();
+  el('history-label-input').value=item.label;
+  say('Комментарий сохранён.','ok');
+}
+el('history-label-save').addEventListener('click',saveHistoryLabel);
 function say(message,type=''){status.textContent=message;status.className='status '+type;status.hidden=!message;}
 const GS='\u001d';
 const AI_LABELS={'01':'GTIN','21':'Серийный номер','91':'Ключ проверки','92':'Код проверки','93':'Код'};
@@ -139,7 +147,8 @@ function partRows(p){
 }
 
 let last=null;
-function generate(source='manual'){const label=el('scan-engine');label.textContent='';label.hidden=true;try{const raw=input.value;const p=parse(raw);renderCanvas(canvas,p);last=p;result.hidden=false;if(source==='history'){label.textContent='История';label.hidden=false;}else remember(raw,p);
+function generate(source='manual'){const label=el('scan-engine');label.textContent='';label.hidden=true;try{const raw=input.value;const p=parse(raw);renderCanvas(canvas,p);last={...p,raw};result.hidden=false;if(source==='history'){label.textContent='История';label.hidden=false;}else remember(raw,p);
+  const saved=history.find(item=>item.raw===raw);el('history-label-input').value=saved?.label||'';
   el('parts').replaceChildren(...partRows(p).map(([ai,v])=>{const div=document.createElement('div');div.className='part';const b=document.createElement('b');b.textContent=ai+' · '+(AI_LABELS[ai]||'AI '+ai);div.append(b,document.createTextNode(v));return div;}));
   say('','ok');
  }catch(e){last=null;result.hidden=true;say(e.message||String(e),'error');}}
